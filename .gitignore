@@ -1,0 +1,14 @@
+# Secrets — never commit
+.env
+
+# Generated / runtime artifacts
+dashboard.html
+dist/
+delivery_reports/
+notification_log.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

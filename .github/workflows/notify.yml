@@ -1,0 +1,36 @@
+name: RVDE Defaulter Notify
+
+on:
+  schedule:
+    - cron: '30 3 * * 1-5'   # 9:00 AM IST (3:30 UTC), Mon-Fri
+  workflow_dispatch:          # manual trigger button
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate dashboard & send notifications
+        run: python defaulter_dashboard.py --notify
+        env:
+          JIRA_DOMAIN: tenstorrent.atlassian.net
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+      - name: Upload delivery reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: delivery-reports
+          path: delivery_reports/
+          retention-days: 30
+          if-no-files-found: ignore

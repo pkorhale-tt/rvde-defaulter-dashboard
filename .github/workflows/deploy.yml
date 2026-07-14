@@ -1,0 +1,47 @@
+name: Build & Deploy RVDE Dashboard
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'   # every 30 minutes (UTC)
+  workflow_dispatch:          # manual "Run workflow" button
+  push:
+    branches: [main]
+
+# Avoid overlapping deploys if a run takes longer than the interval
+concurrency:
+  group: rvde-dashboard-deploy
+  cancel-in-progress: true
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Build dashboard (fetch Jira + render HTML)
+        run: python defaulter_dashboard.py
+        env:
+          JIRA_DOMAIN: tenstorrent.atlassian.net
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          MANUAL_SEND_PASSWORD: ${{ secrets.MANUAL_SEND_PASSWORD }}
+
+      - name: Prepare output directory
+        run: |
+          mkdir -p dist
+          cp dashboard.html dist/index.html
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=rvde-defaulter-dashboard
